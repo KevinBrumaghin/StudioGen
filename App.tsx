@@ -9,23 +9,14 @@ import { AppState } from './types';
 import { generatePhotoshoot } from './services/gemini';
 import { Wand2 } from 'lucide-react';
 
-// Use local mock firebase imports to resolve module errors
-import { 
-  auth, 
-  googleProvider, 
-  db, 
-  signInWithPopup, 
-  signOut, 
-  onAuthStateChanged, 
-  type User, 
-  doc, 
-  getDoc, 
-  setDoc, 
-  updateDoc, 
-  increment 
-} from './firebase';
-
 const MAX_FREE_USAGE = 5;
+
+// Define local User interface as we removed Firebase
+interface User {
+  uid: string;
+  email: string | null;
+  displayName: string | null;
+}
 
 const App: React.FC = () => {
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
@@ -47,52 +38,42 @@ const App: React.FC = () => {
     const savedUsage = localStorage.getItem('studiogen_usage');
     if (savedUsage) setUsageCount(parseInt(savedUsage, 10));
 
-    // 2. Setup Firebase Auth Listener
-    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-      setUser(currentUser);
-      setIsAuthInitializing(false);
-
-      if (currentUser) {
-        // Close modal if open
-        setIsAuthModalOpen(false);
-        
-        // Ensure user exists in Firestore
+    // 2. Check for mock user session
+    const savedUser = localStorage.getItem('studiogen_user');
+    if (savedUser) {
         try {
-            const userRef = doc(db, "users", currentUser.uid);
-            const userSnap = await getDoc(userRef);
-            
-            if (!userSnap.exists()) {
-                await setDoc(userRef, {
-                    email: currentUser.email,
-                    displayName: currentUser.displayName,
-                    joinedAt: new Date(),
-                    generationCount: 0,
-                    plan: 'pro' // Defaulting to pro for this demo logic
-                });
-            }
+            setUser(JSON.parse(savedUser));
         } catch (e) {
-            console.error("Error creating user record:", e);
+            console.error("Failed to parse user session", e);
         }
-      }
-    });
-
-    return () => unsubscribe();
+    }
+    setIsAuthInitializing(false);
   }, []);
 
   const handleLogin = async () => {
     try {
-        await signInWithPopup(auth, googleProvider);
+        // Simulate login delay
+        await new Promise(resolve => setTimeout(resolve, 800));
+        
+        const mockUser: User = {
+            uid: 'mock-user-id',
+            email: 'demo@studiogen.ai',
+            displayName: 'Demo User'
+        };
+        
+        setUser(mockUser);
+        localStorage.setItem('studiogen_user', JSON.stringify(mockUser));
+        setIsAuthModalOpen(false);
     } catch (error) {
         console.error("Login failed:", error);
-        setErrorMsg("Could not sign in. Please check your network or Firebase config.");
+        setErrorMsg("Could not sign in.");
     }
   };
 
   const handleLogout = async () => {
     try {
-        await signOut(auth);
-        // We do not reset usageCount here because we revert to "Anonymous" mode, 
-        // which might still have the local storage count.
+        setUser(null);
+        localStorage.removeItem('studiogen_user');
     } catch (error) {
         console.error("Logout failed:", error);
     }
@@ -136,16 +117,8 @@ const App: React.FC = () => {
 
       // Post-Generation Logic
       if (user) {
-        // Track usage in Firestore for registered users
-        try {
-            const userRef = doc(db, "users", user.uid);
-            await updateDoc(userRef, {
-                generationCount: increment(1),
-                lastGeneratedAt: new Date()
-            });
-        } catch (e) {
-            console.error("Failed to update stats", e);
-        }
+        // Mock analytics
+        console.log("Generated image for user:", user.email);
       } else {
         // Track usage in LocalStorage for anonymous users
         const newCount = usageCount + 1;
