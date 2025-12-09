@@ -1,0 +1,5 @@
+{
+  "name": "StudioGen AI",
+  "description": "A virtual photoshoot SaaS platform where users upload transparent product images and generate professional scenes using Gemini 2.5.",
+  "requestFramePermissions": []
+}
